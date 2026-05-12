@@ -20,6 +20,7 @@ import MasterComparisonDialog, { CompareBar, useComparison } from "@/components/
 import OrderModal from "@/components/OrderModal";
 import QuickBooking from "@/components/QuickBooking";
 import AiMasterMatch from "@/components/AiMasterMatch";
+import { SAMPLE_MASTERS } from "@/data/seedData";
 
 interface MasterListing {
   id: string;
@@ -55,8 +56,8 @@ export default function Masters() {
   const consultantImage = new URL("../н.jpg", import.meta.url).href;
   const { t } = useLanguage();
   const [searchParams] = useSearchParams();
-  const [masters, setMasters] = useState<MasterListing[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [masters, setMasters] = useState<MasterListing[]>(SAMPLE_MASTERS);
+  const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState(searchParams.get("q") || "");
   const [category, setCategory] = useState(searchParams.get("category") || "all");
   const [district, setDistrict] = useState("all");
@@ -70,14 +71,30 @@ export default function Masters() {
   const [aiMatchOpen, setAiMatchOpen] = useState(false);
 
   useEffect(() => {
-    supabase
-      .from("master_listings")
-      .select("*")
-      .eq("is_active", true)
-      .then(({ data }) => {
-        setMasters((data as unknown as MasterListing[]) || []);
+    async function loadMasters() {
+      try {
+        const { data, error } = await supabase
+          .from("master_listings")
+          .select("*")
+          .eq("is_active", true);
+
+        if (error) {
+          throw error;
+        }
+
+        if (data && data.length > 0) {
+          setMasters(data as unknown as MasterListing[]);
+        } else {
+          setMasters(SAMPLE_MASTERS);
+        }
+      } catch (error) {
+        setMasters(SAMPLE_MASTERS);
+      } finally {
         setLoading(false);
-      });
+      }
+    }
+
+    loadMasters();
   }, []);
 
   useEffect(() => {

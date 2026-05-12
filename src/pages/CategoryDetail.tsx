@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, ArrowRight, Wrench, Users, ShoppingCart } from "lucide-react";
 import OrderModal from "@/components/OrderModal";
+import { SAMPLE_SERVICE_CATEGORIES, SAMPLE_SERVICES } from "@/data/seedData";
 
 interface ServiceCategory {
   id: string;
@@ -48,14 +49,36 @@ export default function CategoryDetail() {
   // Загружаем данные категории и список услуг, относящихся к ней.
   useEffect(() => {
     if (!id) return;
-    Promise.all([
-      supabase.from("service_categories").select("*").eq("id", id).maybeSingle(),
-      supabase.from("services").select("*").eq("category_id", id).order("sort_order"),
-    ]).then(([catRes, svcRes]) => {
-      setCategory(catRes.data as ServiceCategory | null);
-      setServices((svcRes.data as Service[]) || []);
-      setLoading(false);
-    });
+    const loadCategory = async () => {
+      try {
+        const [catRes, svcRes] = await Promise.all([
+          supabase.from("service_categories").select("*").eq("id", id).maybeSingle(),
+          supabase.from("services").select("*").eq("category_id", id).order("sort_order"),
+        ]);
+
+        if (catRes.error) {
+          console.error("Category load error:", catRes.error);
+        }
+        if (svcRes.error) {
+          console.error("Services load error:", svcRes.error);
+        }
+
+        const sampleCategory = SAMPLE_SERVICE_CATEGORIES.find((cat) => cat.id === id) || null;
+        const servicesData = svcRes.data?.length ? svcRes.data : SAMPLE_SERVICES.filter((s) => s.category_id === id);
+
+        setCategory((catRes.data as ServiceCategory | null) || sampleCategory);
+        setServices(servicesData);
+      } catch (error) {
+        console.error("CategoryDetail load failed:", error);
+        const sampleCategory = SAMPLE_SERVICE_CATEGORIES.find((cat) => cat.id === id) || null;
+        setCategory(sampleCategory);
+        setServices(sampleCategory ? SAMPLE_SERVICES.filter((s) => s.category_id === id) : []);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadCategory();
   }, [id]);
 
   const getName = (item: { name_ru: string; name_tj: string; name_en: string }) => {

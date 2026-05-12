@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { SAMPLE_SERVICE_CATEGORIES, SAMPLE_SERVICES } from "@/data/seedData";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import {
   Search, ArrowRight, Wrench, Clock, Star, Zap, Droplets, Paintbrush, Sofa, Hammer,
@@ -60,16 +61,30 @@ export default function PriceList() {
   const [orderModal, setOrderModal] = useState<{ open: boolean; categoryId?: string; serviceId?: string; name?: string }>({ open: false });
 
   useEffect(() => {
-    Promise.all([
-      supabase.from("service_categories").select("*").order("sort_order"),
-      supabase.from("services").select("*").order("sort_order"),
-    ]).then(([catsRes, servicesRes]) => {
-      const cats = catsRes.data || [];
-      setCategories(cats);
-      setServices(servicesRes.data || []);
-      if (cats.length > 0) setActiveCategory(cats[0].id);
-      setLoading(false);
-    });
+    const load = async () => {
+      try {
+        const [catsRes, servicesRes] = await Promise.all([
+          supabase.from("service_categories").select("*").order("sort_order"),
+          supabase.from("services").select("*").order("sort_order"),
+        ]);
+
+        const cats = catsRes.data?.length ? catsRes.data : SAMPLE_SERVICE_CATEGORIES;
+        const servicesData = servicesRes.data?.length ? servicesRes.data : SAMPLE_SERVICES;
+
+        setCategories(cats);
+        setServices(servicesData);
+        if (cats.length > 0) setActiveCategory(cats[0].id);
+      } catch (error) {
+        console.error("PriceList load error:", error);
+        setCategories(SAMPLE_SERVICE_CATEGORIES);
+        setServices(SAMPLE_SERVICES);
+        setActiveCategory(SAMPLE_SERVICE_CATEGORIES[0]?.id || null);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    load();
   }, []);
 
   const getName = (item: any) => {

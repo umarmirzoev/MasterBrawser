@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
+import { SAMPLE_SERVICE_CATEGORIES, SAMPLE_SERVICES, SAMPLE_MASTERS } from "@/data/seedData";
 import {
   ArrowLeft, Star, MapPin, Clock, Phone,
   Users, Wrench, CheckCircle, Loader2, Filter, Map as MapIcon, List, X,
@@ -96,25 +97,67 @@ export default function ServiceDetail() {
   useEffect(() => {
     if (!id) return;
     const load = async () => {
-      const { data: svcData } = await supabase
-        .from("services").select("*").eq("id", id).maybeSingle();
-      if (!svcData) { setLoading(false); return; }
-      setService(svcData as Service);
+      try {
+        const { data: svcData, error: svcError } = await supabase
+          .from("services").select("*").eq("id", id).maybeSingle();
 
-      const { data: catData } = await supabase
-        .from("service_categories").select("*").eq("id", svcData.category_id).maybeSingle();
-      setCategory(catData as CategoryInfo | null);
+        if (svcError) {
+          console.error("Service load error:", svcError);
+        }
 
-      const catName = catData?.name_ru || "";
-      const { data: mastersData } = await supabase
-        .from("master_listings").select("*")
-        .eq("is_active", true)
-        .contains("service_categories", [catName])
-        .order("average_rating", { ascending: false })
-        .limit(500);
+        let serviceData = svcData as Service | null;
+        if (!serviceData) {
+          serviceData = SAMPLE_SERVICES.find((svc) => svc.id === id) || null;
+        }
 
-      setMasters((mastersData as unknown as MasterListing[]) || []);
-      setLoading(false);
+        if (!serviceData) {
+          return;
+        }
+
+        setService(serviceData);
+
+        const { data: catData, error: catError } = await supabase
+          .from("service_categories").select("*").eq("id", serviceData.category_id).maybeSingle();
+
+        if (catError) {
+          console.error("Category load error:", catError);
+        }
+
+        const categoryData = (catData as CategoryInfo | null) ||
+          SAMPLE_SERVICE_CATEGORIES.find((cat) => cat.id === serviceData.category_id) || null;
+
+        setCategory(categoryData);
+
+        const catName = categoryData?.name_ru || "";
+        const { data: mastersData, error: mastersError } = await supabase
+          .from("master_listings").select("*")
+          .eq("is_active", true)
+          .contains("service_categories", [catName])
+          .order("average_rating", { ascending: false })
+          .limit(500);
+
+        if (mastersError) {
+          console.error("Masters load error:", mastersError);
+        }
+
+        const remoteMasters = (mastersData as unknown as MasterListing[]) || [];
+        if (remoteMasters.length > 0) {
+          setMasters(remoteMasters);
+        } else {
+          setMasters(SAMPLE_MASTERS.filter((m) => m.service_categories.includes(catName)));
+        }
+      } catch (error) {
+        console.error("ServiceDetail load failed:", error);
+        const serviceData = SAMPLE_SERVICES.find((svc) => svc.id === id) || null;
+        if (serviceData) {
+          setService(serviceData);
+          const categoryData = SAMPLE_SERVICE_CATEGORIES.find((cat) => cat.id === serviceData.category_id) || null;
+          setCategory(categoryData);
+          setMasters(SAMPLE_MASTERS.filter((m) => m.service_categories.includes(categoryData?.name_ru || "")));
+        }
+      } finally {
+        setLoading(false);
+      }
     };
     load();
   }, [id]);
